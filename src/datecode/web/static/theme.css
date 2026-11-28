@@ -66,6 +66,12 @@ input, select { border: 1px solid var(--line); border-radius: min(7px, var(--rad
 .presentation { grid-area: visual; }
 .queue { grid-area: queue; }
 .inspector { grid-area: evidence; }
+.recall { grid-area: recall; }
+.canvas .recall-form { padding: 4px var(--pad) 12px; display: flex; align-items: flex-end; gap: 11px; flex-wrap: wrap; }
+.recall-fields { display: grid; gap: 6px; flex: 1 1 240px; }
+.recall-fields label { color: var(--quiet); font-size: 12px; }
+.recall-form button { padding: 8px 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: var(--radius); }
+.recall-form [type=submit] { background: var(--accent); border-color: var(--accent); color: var(--button-text, #fff); font-weight: 700; }
 .canvas .panel-head { padding: var(--pad) var(--pad) 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .canvas .panel-head h2 { color: var(--ink); margin: 0; font: 680 20px/1.35 var(--font-display); }
 .panel-head > span, .panel-head output, .detail-note { color: var(--quiet); font: 12px/1.55 var(--font-ui); }
@@ -95,7 +101,7 @@ tr:hover td { background: var(--wash); }
 .statusbar > span:first-child { margin-inline-end: auto; }
 .statusbar [data-warning] { color: var(--hold-color, #ad4a38); font-weight: 700; }
 @media (max-width: 880px) {
-    .desk-grid { grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: "visual" "queue" "evidence" !important; }
+    .desk-grid { grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: "visual" "queue" "evidence" "recall" !important; }
     .masthead { align-items: start; }
     .scenario-label { flex-basis: 100%; }
 }
@@ -136,7 +142,7 @@ tr:hover td { background: var(--wash); }
 .canvas .masthead { border-block-end: 1px solid #664938; margin-bottom: 13px; }
 .canvas .scenario { background: #33251c; }
 .canvas .kpi { background: #3d2b20; }
-.canvas .desk-grid { grid-template-areas: "visual evidence" "queue queue"; grid-template-columns: minmax(0, 1.43fr) minmax(0, 1fr); }
+.canvas .desk-grid { grid-template-areas: "visual evidence" "queue queue" "recall recall"; grid-template-columns: minmax(0, 1.43fr) minmax(0, 1fr); }
 .canvas .film { background: repeating-linear-gradient(90deg,#282018 0 14px,#63442e 15px 18px) top/100% 7px no-repeat, #2d221a; border: 1px solid #765844; padding: 15px 8px 8px; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
 .canvas .frame { background: #473326; color: #f5d8bb; border: 1px solid #95694d; min-height: 49px; font-family: var(--font-num); font-size: 12px; display: grid; place-content: center; gap: 4px; }
 .canvas .frame[data-action=true] { border-style: dashed; color: #ffe5be; background: #63442c; }
@@ -147,7 +153,7 @@ tr:hover td { background: var(--wash); }
   .canvas .shell { grid-template-columns: minmax(0,1fr) var(--sidebar); gap: 0; }
   .canvas .rail { grid-column: 2; grid-row: 1; border-inline-end: 0; border-inline-start: 1px solid #78553d; }
   .canvas .work { grid-column: 1; grid-row: 1; }
-  .canvas .desk-grid { grid-template-areas: 'visual evidence' 'queue evidence'; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }
+  .canvas .desk-grid { grid-template-areas: 'visual evidence' 'queue evidence' 'recall recall'; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }
   .canvas .presentation { border-radius: 0; border-color: #966448; }
   .canvas .frame { min-height: 64px; border-style: dotted; }
   .canvas .film { padding: 17px 9px 9px; }

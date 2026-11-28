@@ -1,4 +1,4 @@
-from dataclasses import replace
+from dataclasses import dataclass, replace
 import json
 from pathlib import Path
 
@@ -11,6 +11,14 @@ from .film_stock_mix import service as monitor_service
 from .camera_backlog import service as dispatch_service
 from .coder_verification import service as audit_service
 from .ink_change_audit import contracts as window_contract
+from .coder_lot_print.contracts import DecodeResult
+from .ink_change_audit.contracts import Chronology
+from .print_quality_terms.contracts import FeatureState, PreparedRuns
+from .defect_stumps.contracts import Fit, Prediction
+from .rescan_quality.contracts import Assessment, ModelReport, Verification
+from .film_stock_mix.contracts import ShiftReport
+from .camera_backlog.contracts import Plan
+from .coder_verification.contracts import BatchReceipt
 
 PRESET = Path(__file__).resolve().parents[2] / 'sample_data' / 'coder_lot_print_sample.json'
 MODULES = (('coder_lot_print', '批号录入'),
@@ -81,11 +89,38 @@ def replay_metrics(report):
     return result
 
 
-def execute(documents, capacity=12, mode='balanced', *, as_of=96):
+@dataclass(frozen=True, slots=True)
+class ShiftComputation:
+    """已签班次的全部中间产物，供撤回复算按环节重算。"""
+    documents: tuple
+    capacity: int
+    mode: str
+    as_of: int
+    intake: DecodeResult
+    windows: Chronology
+    state: FeatureState
+    features: PreparedRuns
+    kernel: Fit
+    scored: tuple[Prediction, ...]
+    retrospective: tuple[Prediction, ...]
+    calibration_predictions: tuple[Prediction, ...]
+    fitted_calibration: Verification
+    evaluated: tuple[Assessment, ...]
+    performance: ModelReport
+    checked_live: tuple[Assessment, ...]
+    drift: ShiftReport
+    allocation: Plan
+    receipt: BatchReceipt
+
+
+def check_batch(documents, as_of):
     if type(as_of) is not int or not 91 <= as_of <= 3650:
         raise ValueError('截止日须为第 91 日至第 3650 日之间的整数')
     if not isinstance(documents, (list, tuple)) or not 1 <= len(documents) <= 2500:
         raise ValueError('单据批次须包含 1 到 2500 条记录')
+
+
+def compute_shift(documents, capacity=12, mode='balanced', *, as_of=96):
     intake = intake_service.load_samples(documents, as_of)
     window_rule = replace(window_contract.WindowRule.standard(allow_censor=False), as_of=as_of)
     windows = cohort_service.build_windows(intake.entries, window_rule)
@@ -102,9 +137,30 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
     checked_live = calibration_service.validate_predictions(scored, fitted_calibration)
     baseline = monitor_service.fit_baseline(features.train, state.fingerprint)
     drift = monitor_service.scan_current(baseline, features.live, state.fingerprint)
-    coverage = monitor_service.coverage_by_group(features.calibration, features.live)
     allocation = dispatch_service.plan_jobs(checked_live, drift.domain, capacity, mode)
     closed = audit_service.close_batch(documents, intake, windows, allocation, state.fingerprint, kernel.name, mode)
+    return ShiftComputation(tuple(documents), capacity, mode, as_of, intake, windows, state, features,
+                            kernel, scored, retrospective, calibration, fitted_calibration, evaluated,
+                            performance, checked_live, drift, allocation, closed)
+
+
+def execute(documents, capacity=12, mode='balanced', *, as_of=96):
+    check_batch(documents, as_of)
+    shift = compute_shift(documents, capacity, mode, as_of=as_of)
+    intake = shift.intake
+    windows = shift.windows
+    state = shift.state
+    features = shift.features
+    kernel = shift.kernel
+    scored = shift.scored
+    evaluated = shift.evaluated
+    performance = shift.performance
+    checked_live = shift.checked_live
+    drift = shift.drift
+    allocation = shift.allocation
+    closed = shift.receipt
+    fitted_calibration = shift.fitted_calibration
+    coverage = monitor_service.coverage_by_group(features.calibration, features.live)
     states = dict(closed.totals.states)
     overview = [
         {'label': '当班包装工位批', 'value': len(allocation.jobs)},
@@ -164,3 +220,8 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
 def preview(capacity=12, mode='balanced'):
     fixture = open_fixture()
     return execute(fixture['records'], capacity, mode, as_of=fixture['as_of'])
+
+
+def preview_shift(capacity=12, mode='balanced'):
+    fixture = open_fixture()
+    return compute_shift(fixture['records'], capacity, mode, as_of=fixture['as_of'])

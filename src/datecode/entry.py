@@ -5,10 +5,12 @@ from pathlib import Path
 from flask import Blueprint, Flask, current_app, request, render_template
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge, UnsupportedMediaType
 
-from .pipeline import DISPLAY, MODULES, execute, open_fixture, preview
+from .pipeline import DISPLAY, MODULES, check_batch, compute_shift, execute, open_fixture, preview, preview_shift
+from .actual_recall.service import recall_actuals, recall_dict
 
 routes = Blueprint('datecode', __name__)
 CACHE = lru_cache(maxsize=10)(preview)
+SHIFT_CACHE = lru_cache(maxsize=10)(preview_shift)
 
 
 def failure(message, status=422, code='INVALID_BATCH'):
@@ -58,6 +60,35 @@ def run_case():
         return CACHE(stock,method)
     except ValueError as invalid:
         return failure(str(invalid))
+
+
+@routes.post('/api/datecode/recall')
+def recall_shift():
+    try:
+        request_data=request.get_json()
+    except (BadRequest,UnsupportedMediaType):
+        return failure('应采用 JSON 单据',400,'INVALID_JSON')
+    if not isinstance(request_data,dict):
+        return failure('请求体应为 JSON 对象')
+    fields=set(request_data)
+    if fields-{'capacity','strategy','records','as_of','started','withdraw'}:
+        return failure('包含不支持的字段')
+    if 'withdraw' not in fields:
+        return failure('缺少撤回实绩单号')
+    try:
+        stock,method=seating(request_data.get('capacity',12),request_data.get('strategy','balanced'))
+        if 'records' in fields:
+            as_of=request_data.get('as_of',96)
+            check_batch(request_data['records'],as_of)
+            shift=compute_shift(request_data['records'],stock,method,as_of=as_of)
+        else:
+            if 'as_of' in fields:
+                raise ValueError('调整截止日时需一并提交单据')
+            shift=SHIFT_CACHE(stock,method)
+        report=recall_actuals(shift,request_data['withdraw'],request_data.get('started',()))
+    except ValueError as invalid:
+        return failure(str(invalid))
+    return recall_dict(report)
 
 
 @routes.route('/api/datecode/stages/<stage>')

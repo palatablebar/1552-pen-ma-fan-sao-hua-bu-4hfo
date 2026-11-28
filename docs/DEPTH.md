@@ -16,6 +16,7 @@ AI/ML · 传统ML · 中型
 | M6 | 批膜差异 | 差异定位和外推审查 | `src/datecode/film_stock_mix/service.py` | `tests/test_film_stock_mix.py` |
 | M7 | 相机积压 | 硬规则与额度分配 | `src/datecode/camera_backlog/service.py` | `tests/test_camera_backlog.py` |
 | M8 | 验码单 | 单据及额度证据 | `src/datecode/coder_verification/service.py` | `tests/test_coder_verification.py` |
+| M9 | 实绩撤回 | 撤回后重算环节与签单可执行性 | `src/datecode/actual_recall/service.py` | `tests/test_actual_recall.py` |
 
 ## 深度登记
 

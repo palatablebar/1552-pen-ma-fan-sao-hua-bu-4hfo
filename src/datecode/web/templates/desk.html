@@ -63,6 +63,23 @@
   </div>
   <div id="work-rows" class="table-scroll"></div>
 </section>
+<section class="panel recall" aria-labelledby="recall-title">
+  <div class="panel-head"><h2 id="recall-title">实绩撤回复算</h2><output id="recall-status" aria-live="polite"></output></div>
+  <form id="recall-form" class="recall-form">
+    <div class="recall-fields">
+      <label for="recall-withdraw">撤回实绩单号</label>
+      <input type="text" id="recall-withdraw" placeholder="逗号分隔，如 DC-1221,DC-1185" required>
+      <label for="recall-started">已开工单号</label>
+      <input type="text" id="recall-started" placeholder="逗号分隔，可留空">
+    </div>
+    <button type="submit" id="recall-apply" disabled>撤回并复算</button>
+    <button type="button" class="ghost" id="recall-retry" hidden>重试补算</button>
+  </form>
+  <div class="filters">
+    <label for="recall-filter">查签单</label><input type="search" id="recall-filter" placeholder="单号、依据">
+  </div>
+  <div id="recall-result" class="table-scroll"><p class="empty">撤回历史实绩后在此复算签单可执行性，不停全班</p></div>
+</section>
       </div>
     </main>
     <footer class="statusbar" aria-label="运行状态">

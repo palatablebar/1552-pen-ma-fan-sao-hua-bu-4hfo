@@ -10,6 +10,8 @@ const visibleOrder = ['key','zone','estimate','state','cost'];
 let ledger;
 let focus = 6;
 let currentItem;
+let lastRecall = null;
+const recallOrder = {key:'单号',state:'签发处置',started:'已开工',executable:'可执行',basis:'依据',detail:'说明'};
 
 function valueOf(item) {
     if (item === null || item === undefined || item === '') return '—';
@@ -156,6 +158,41 @@ function showQueue() {
     byId('work-rows').replaceChildren(rows.length ? rowsTable(rows,visibleOrder,{labels:order,choose:inspect}) : node('p','当前条件下没有匹配单据','empty'));
 }
 
+function parseKeys(text) {
+    return text.split(/[\s,，、;；]+/).map(item => item.trim()).filter(Boolean);
+}
+
+function showRecallRows() {
+    if (!lastRecall) return;
+    const sought = byId('recall-filter').value.trim().toLocaleLowerCase('zh-CN');
+    const rows = lastRecall.orders.filter(item => !sought ||
+          [item.key,item.basis,item.detail].some(text => text.toLocaleLowerCase('zh-CN').includes(sought)));
+    byId('recall-orders').replaceChildren(rows.length ?
+          rowsTable(rows,Object.keys(recallOrder),{labels:recallOrder}) : node('p','当前条件下没有匹配签单','empty'));
+}
+
+function showRecall(report) {
+    lastRecall = report;
+    byId('recall-status').textContent = report.status === 'READY' ? '重算齐备' : '补算未齐备，可重试';
+    byId('recall-retry').hidden = report.status === 'READY';
+    const target = byId('recall-result');
+    target.replaceChildren();
+    const head = node('dl',undefined,'record-fields');
+    head.append(node('dt','原班次凭证'),node('dd',report.run_id));
+    head.append(node('dt','复算凭证'),node('dd',report.recall_id));
+    head.append(node('dt','撤回实绩'),node('dd',report.withdrawn.map(item => `${item.key}（${item.label}）`).join('、')));
+    head.append(node('dt','重算环节'),node('dd',report.recompute.effects.map(item => item.label).join('、')));
+    if (report.recompute.error) head.append(node('dt','待补齐'),node('dd',report.recompute.error));
+    if (report.recompute.evaluation) head.append(node('dt','回放评估'),node('dd',`样本 ${report.recompute.evaluation.count}，绝对误差 ${valueOf(report.recompute.evaluation.mae)}`));
+    head.append(node('dt','工位占用'),node('dd',`已占 ${report.capacity.occupied}/${report.capacity.capacity}，已开工保留 ${report.capacity.started_hold}，补算另占 ${report.capacity.recompute_hold}`));
+    head.append(node('dt','签单执行'),node('dd',`可执行 ${report.summary.executable}，受阻 ${report.summary.blocked}，共 ${report.summary.total} 单`));
+    target.append(head);
+    const host = node('div');
+    host.id = 'recall-orders';
+    target.append(host);
+    showRecallRows();
+}
+
 function redraw(data) {
     ledger = data;
     if (focus === 'record') focus = 6;
@@ -186,6 +223,7 @@ async function prepare() {
     try {
         redraw(await requestResult('/overview'));
         byId('apply').disabled = false;
+        byId('recall-apply').disabled = false;
         appendStatus('本班已载入');
     } catch (error) {
         appendStatus(error.message,true);
@@ -202,6 +240,25 @@ nav.forEach((control,i) => control.addEventListener('click',() => {
 }));
 byId('filter').addEventListener('input',showQueue);
 byId('status-filter').addEventListener('change',showQueue);
+byId('recall-filter').addEventListener('input',showRecallRows);
+byId('recall-form').addEventListener('submit',async (event) => {
+    event.preventDefault();
+    const submit = byId('recall-apply');
+    submit.disabled = true;
+    appendStatus('正在撤回复算');
+    try {
+        const body = {...(currentBatch ?? {}),capacity:byId('capacity').valueAsNumber,strategy:byId('mode').value,
+                      withdraw:parseKeys(byId('recall-withdraw').value),started:parseKeys(byId('recall-started').value)};
+        const report = await requestResult('/recall',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        showRecall(report);
+        appendStatus(report.status === 'READY' ? '撤回复算齐备' : '补算未齐备，签单等待齐备后恢复');
+    } catch (error) {
+        appendStatus(error.message,true);
+    } finally {
+        submit.disabled = false;
+    }
+});
+byId('recall-retry').addEventListener('click',() => byId('recall-form').requestSubmit());
 byId('scenario').addEventListener('submit',async (event) => {
     event.preventDefault();
     const submit = byId('apply');
